@@ -90,7 +90,7 @@ func (s *Service) beaconBlockSubscriber(ctx context.Context, msg proto.Message) 
 		return errors.Wrap(err, "blob Kzg commitments")
 	}
 
-	commitmentCount.Set(float64(len(commitments)))
+	commitmentCount.Observe(float64(len(commitments)))
 	maxBlobsPerBlock.Set(float64(params.BeaconConfig().MaxBlobsPerBlock(block.Slot())))
 
 	return nil

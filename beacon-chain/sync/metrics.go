@@ -257,8 +257,8 @@ var (
 		},
 	)
 
-	commitmentCount = promauto.NewGauge(
-		prometheus.GaugeOpts{
+	commitmentCount = promauto.NewSummary(
+		prometheus.SummaryOpts{
 			Name: "commitment_count_in_gossip_processed_blocks",
 			Help: "The number of blob KZG commitments in the most recently processed block.",
 		},
