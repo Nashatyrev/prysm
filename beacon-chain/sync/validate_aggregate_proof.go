@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/OffchainLabs/prysm/v7/beacon-chain/blockchain"
 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/blocks"
@@ -88,11 +89,13 @@ func (s *Service) validateAggregateAndProof(ctx context.Context, pid peer.ID, ms
 		earlyAttestationProcessingTolerance,
 	); err != nil {
 		tracing.AnnotateError(span, err)
+		fmt.Printf("### %d, %d, IGNORE0\n", data.Slot, TimeIntoSlot(data.Slot))
 		return pubsub.ValidationIgnore, err
 	}
 
 	// Verify this is the first aggregate received from the aggregator with index and slot.
 	if s.hasSeenAggregatorIndexEpoch(data.Target.Epoch, m.AggregateAttestationAndProof().GetAggregatorIndex()) {
+		fmt.Printf("### %d, %d, AGG_SEEN\n", data.Slot, TimeIntoSlot(data.Slot))
 		return pubsub.ValidationIgnore, nil
 	}
 	// Check that the block being voted on isn't invalid.
@@ -109,9 +112,11 @@ func (s *Service) validateAggregateAndProof(ctx context.Context, pid peer.ID, ms
 		isRedundant, err := s.cfg.attestationCache.AggregateIsRedundant(aggregate)
 		if err != nil {
 			tracing.AnnotateError(span, err)
+			fmt.Printf("### %d, %d, REDUNDANT1\n", data.Slot, TimeIntoSlot(data.Slot))
 			return pubsub.ValidationIgnore, err
 		}
 		if isRedundant {
+			fmt.Printf("### %d, %d, REDUNDANT2\n", data.Slot, TimeIntoSlot(data.Slot))
 			return pubsub.ValidationIgnore, nil
 		}
 	} else {
@@ -119,9 +124,11 @@ func (s *Service) validateAggregateAndProof(ctx context.Context, pid peer.ID, ms
 		seen, err := s.cfg.attPool.HasAggregatedAttestation(aggregate)
 		if err != nil {
 			tracing.AnnotateError(span, err)
+			fmt.Printf("### %d, %d, SEEN1\n", data.Slot, TimeIntoSlot(data.Slot))
 			return pubsub.ValidationIgnore, err
 		}
 		if seen {
+			fmt.Printf("### %d, %d, SEEN2\n", data.Slot, TimeIntoSlot(data.Slot))
 			return pubsub.ValidationIgnore, nil
 		}
 	}
@@ -145,7 +152,20 @@ func (s *Service) validateAggregateAndProof(ctx context.Context, pid peer.ID, ms
 
 	aggregateAttestationVerificationGossipSummary.Observe(float64(prysmTime.Since(receivedTime).Milliseconds()))
 
+	fmt.Printf("### %d, %d, VALID\n", data.Slot, TimeIntoSlot(data.Slot))
 	return pubsub.ValidationAccept, nil
+}
+
+func TimeIntoSlot(currentSlot primitives.Slot) uint64 {
+	genesisTime := uint64(1606824023) // mainnet genesis (seconds)
+	secondsPerSlot := uint64(12)
+
+	nowMs := uint64(time.Now().UnixMilli())
+
+	slotStartSec := genesisTime + uint64(currentSlot)*secondsPerSlot
+	slotStartMs := slotStartSec * 1000
+
+	return nowMs - slotStartMs
 }
 
 func (s *Service) validateAggregatedAtt(ctx context.Context, signed ethpb.SignedAggregateAttAndProof) (pubsub.ValidationResult, error) {
